@@ -1,4 +1,4 @@
-//===-- Unittests for update_from_seconds_fast ---------------------------===//
+//===-- Unittests for update_from_seconds ---------------------------===//
 //
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -15,29 +15,29 @@
 #include "test/UnitTest/Test.h"
 #include "test/src/time/TmMatcher.h"
 
+using LIBC_NAMESPACE::time_utils::update_from_seconds_old;
 using LIBC_NAMESPACE::time_utils::update_from_seconds;
-using LIBC_NAMESPACE::time_utils::update_from_seconds_fast;
 
 // Test that fast and old implementations produce identical results
-class UpdateFromSecondsFastTest : public LIBC_NAMESPACE::testing::Test {
+class LlvmLibcUpdateFromSecondsFastTest : public LIBC_NAMESPACE::testing::Test {
 public:
   void compare_implementations(time_t seconds, const char *description) {
     struct tm result_old, result_fast;
     
-    int64_t ret_old = update_from_seconds(seconds, &result_old);
-    int64_t ret_fast = update_from_seconds_fast(seconds, &result_fast);
+    int64_t ret_old = update_from_seconds_old(seconds, &result_old);
+    int64_t ret_fast = update_from_seconds(seconds, &result_fast);
     
     EXPECT_EQ(ret_old, ret_fast) << description << ": return values differ";
     EXPECT_TM_EQ(result_old, result_fast) << description << ": struct tm differs";
   }
 };
 
-TEST_F(UpdateFromSecondsFastTest, UnixEpoch) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, UnixEpoch) {
   compare_implementations(0, "Unix epoch");
   
   // Also verify exact values
   struct tm result;
-  update_from_seconds_fast(0, &result);
+  update_from_seconds(0, &result);
   EXPECT_TM_EQ(
       (tm{0, // sec
           0, // min
@@ -51,11 +51,11 @@ TEST_F(UpdateFromSecondsFastTest, UnixEpoch) {
       result);
 }
 
-TEST_F(UpdateFromSecondsFastTest, Y2K) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, Y2K) {
   compare_implementations(946684800, "Y2K (2000-01-01)");
   
   struct tm result;
-  update_from_seconds_fast(946684800, &result);
+  update_from_seconds(946684800, &result);
   EXPECT_TM_EQ(
       (tm{0, // sec
           0, // min
@@ -69,12 +69,12 @@ TEST_F(UpdateFromSecondsFastTest, Y2K) {
       result);
 }
 
-TEST_F(UpdateFromSecondsFastTest, LeapYears) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, LeapYears) {
   // Leap year 2000 - Feb 29
   compare_implementations(951782400, "Leap day 2000 (2000-02-29)");
   
   struct tm result;
-  update_from_seconds_fast(951782400, &result);
+  update_from_seconds(951782400, &result);
   EXPECT_EQ(result.tm_year, 2000 - LIBC_NAMESPACE::time_constants::TIME_YEAR_BASE);
   EXPECT_EQ(result.tm_mon, 1); // February
   EXPECT_EQ(result.tm_mday, 29);
@@ -90,7 +90,7 @@ TEST_F(UpdateFromSecondsFastTest, LeapYears) {
   compare_implementations(13574563200, "Leap day 2400 (2400-02-29)");
 }
 
-TEST_F(UpdateFromSecondsFastTest, CenturyBoundaries) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, CenturyBoundaries) {
   // 1900-01-01
   compare_implementations(-2208988800, "Century boundary 1900");
   
@@ -101,7 +101,7 @@ TEST_F(UpdateFromSecondsFastTest, CenturyBoundaries) {
   compare_implementations(4102444800, "Century boundary 2100");
 }
 
-TEST_F(UpdateFromSecondsFastTest, AllMonthsOf2024) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, AllMonthsOf2024) {
   // Test each month of 2024 (leap year)
   time_t timestamps[] = {
       1704067200,  // 2024-01-01
@@ -122,19 +122,19 @@ TEST_F(UpdateFromSecondsFastTest, AllMonthsOf2024) {
     compare_implementations(timestamps[i], "2024 month test");
     
     struct tm result;
-    update_from_seconds_fast(timestamps[i], &result);
+    update_from_seconds(timestamps[i], &result);
     EXPECT_EQ(result.tm_year, 2024 - LIBC_NAMESPACE::time_constants::TIME_YEAR_BASE);
     EXPECT_EQ(result.tm_mon, i);
     EXPECT_EQ(result.tm_mday, 1);
   }
 }
 
-TEST_F(UpdateFromSecondsFastTest, NegativeTimestamps) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, NegativeTimestamps) {
   // -1 day (1969-12-31)
   compare_implementations(-86400, "1969-12-31");
   
   struct tm result;
-  update_from_seconds_fast(-86400, &result);
+  update_from_seconds(-86400, &result);
   EXPECT_EQ(result.tm_year, 1969 - LIBC_NAMESPACE::time_constants::TIME_YEAR_BASE);
   EXPECT_EQ(result.tm_mon, 11); // December
   EXPECT_EQ(result.tm_mday, 31);
@@ -143,18 +143,18 @@ TEST_F(UpdateFromSecondsFastTest, NegativeTimestamps) {
   // -1 second (1969-12-31 23:59:59)
   compare_implementations(-1, "1969-12-31 23:59:59");
   
-  update_from_seconds_fast(-1, &result);
+  update_from_seconds(-1, &result);
   EXPECT_EQ(result.tm_hour, 23);
   EXPECT_EQ(result.tm_min, 59);
   EXPECT_EQ(result.tm_sec, 59);
 }
 
-TEST_F(UpdateFromSecondsFastTest, ThirtyTwoBitLimits) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, ThirtyTwoBitLimits) {
   // Maximum 32-bit signed integer: 2038-01-19 03:14:07
   compare_implementations(2147483647, "32-bit max");
   
   struct tm result;
-  update_from_seconds_fast(2147483647, &result);
+  update_from_seconds(2147483647, &result);
   EXPECT_EQ(result.tm_year, 2038 - LIBC_NAMESPACE::time_constants::TIME_YEAR_BASE);
   EXPECT_EQ(result.tm_mon, 0); // January
   EXPECT_EQ(result.tm_mday, 19);
@@ -166,18 +166,18 @@ TEST_F(UpdateFromSecondsFastTest, ThirtyTwoBitLimits) {
   compare_implementations(-2147483648LL, "32-bit min");
 }
 
-TEST_F(UpdateFromSecondsFastTest, TimeComponents) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, TimeComponents) {
   // Test time parsing: 2023-11-14 22:13:20
   compare_implementations(1700000000, "Time components test");
   
   struct tm result;
-  update_from_seconds_fast(1700000000, &result);
+  update_from_seconds(1700000000, &result);
   EXPECT_EQ(result.tm_hour, 22);
   EXPECT_EQ(result.tm_min, 13);
   EXPECT_EQ(result.tm_sec, 20);
 }
 
-TEST_F(UpdateFromSecondsFastTest, DayOfWeek) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, DayOfWeek) {
   // Test day-of-week calculation for known dates
   struct TestCase {
     time_t timestamp;
@@ -194,31 +194,31 @@ TEST_F(UpdateFromSecondsFastTest, DayOfWeek) {
     compare_implementations(tc.timestamp, tc.description);
     
     struct tm result;
-    update_from_seconds_fast(tc.timestamp, &result);
+    update_from_seconds(tc.timestamp, &result);
     EXPECT_EQ(result.tm_wday, tc.expected_wday) << tc.description;
   }
 }
 
-TEST_F(UpdateFromSecondsFastTest, DayOfYear) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, DayOfYear) {
   // Jan 1: yday = 0
   struct tm result;
-  update_from_seconds_fast(946684800, &result); // 2000-01-01
+  update_from_seconds(946684800, &result); // 2000-01-01
   EXPECT_EQ(result.tm_yday, 0);
   
   // Feb 29 in leap year: yday = 59
-  update_from_seconds_fast(951782400, &result); // 2000-02-29
+  update_from_seconds(951782400, &result); // 2000-02-29
   EXPECT_EQ(result.tm_yday, 59);
   
   // Dec 31 in leap year: yday = 365
-  update_from_seconds_fast(978220800, &result); // 2000-12-31
+  update_from_seconds(978220800, &result); // 2000-12-31
   EXPECT_EQ(result.tm_yday, 365);
   
   // Dec 31 in non-leap year: yday = 364
-  update_from_seconds_fast(1009756800, &result); // 2001-12-31
+  update_from_seconds(1009756800, &result); // 2001-12-31
   EXPECT_EQ(result.tm_yday, 364);
 }
 
-TEST_F(UpdateFromSecondsFastTest, SequentialDays) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, SequentialDays) {
   // Test 100 consecutive days to ensure continuity
   time_t base = 946684800; // 2000-01-01
   for (int i = 0; i < 100; i++) {
@@ -227,7 +227,7 @@ TEST_F(UpdateFromSecondsFastTest, SequentialDays) {
   }
 }
 
-TEST_F(UpdateFromSecondsFastTest, EndOfMonths) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, EndOfMonths) {
   // Test end-of-month dates for all months
   time_t timestamps[] = {
       949363200,  // 2000-01-31
@@ -249,7 +249,7 @@ TEST_F(UpdateFromSecondsFastTest, EndOfMonths) {
   }
 }
 
-TEST_F(UpdateFromSecondsFastTest, YearTransitions) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, YearTransitions) {
   // Test year transitions
   struct TestCase {
     time_t timestamp;
@@ -267,14 +267,14 @@ TEST_F(UpdateFromSecondsFastTest, YearTransitions) {
     compare_implementations(tc.timestamp, "Year transition test");
     
     struct tm result;
-    update_from_seconds_fast(tc.timestamp, &result);
+    update_from_seconds(tc.timestamp, &result);
     EXPECT_EQ(result.tm_year, tc.expected_year - LIBC_NAMESPACE::time_constants::TIME_YEAR_BASE);
     EXPECT_EQ(result.tm_mon, tc.expected_mon);
     EXPECT_EQ(result.tm_mday, tc.expected_mday);
   }
 }
 
-TEST_F(UpdateFromSecondsFastTest, FarPastAndFuture) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, FarPastAndFuture) {
   // Far past: year 1000
   compare_implementations(-30578688000LL, "Year 1000");
   
@@ -285,7 +285,7 @@ TEST_F(UpdateFromSecondsFastTest, FarPastAndFuture) {
   compare_implementations(95617584000LL, "Year 5000");
 }
 
-TEST_F(UpdateFromSecondsFastTest, AllYears1900To2100) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, AllYears1900To2100) {
   // Test Jan 1 of every year from 1900 to 2100
   for (int year = 1900; year <= 2100; year++) {
     // Calculate timestamp for Jan 1 of this year
@@ -304,14 +304,14 @@ TEST_F(UpdateFromSecondsFastTest, AllYears1900To2100) {
     compare_implementations(ts, "All years 1900-2100");
     
     struct tm result;
-    update_from_seconds_fast(ts, &result);
+    update_from_seconds(ts, &result);
     EXPECT_EQ(result.tm_year, year - LIBC_NAMESPACE::time_constants::TIME_YEAR_BASE);
     EXPECT_EQ(result.tm_mon, 0);
     EXPECT_EQ(result.tm_mday, 1);
   }
 }
 
-TEST_F(UpdateFromSecondsFastTest, OutOfRange) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, OutOfRange) {
   if (sizeof(time_t) < sizeof(int64_t))
     return;
     
@@ -320,17 +320,17 @@ TEST_F(UpdateFromSecondsFastTest, OutOfRange) {
   time_t seconds =
       1 + INT_MAX * static_cast<int64_t>(
           LIBC_NAMESPACE::time_constants::NUMBER_OF_SECONDS_IN_LEAP_YEAR);
-  int64_t ret = update_from_seconds_fast(seconds, &result);
-  EXPECT_LT(ret, 0); // Should return error
+  int64_t ret = update_from_seconds(seconds, &result);
+  EXPECT_LT(ret, static_cast<int64_t>(0)); // Should return error
   
   seconds = INT_MIN * static_cast<int64_t>(
           LIBC_NAMESPACE::time_constants::NUMBER_OF_SECONDS_IN_LEAP_YEAR) - 1;
-  ret = update_from_seconds_fast(seconds, &result);
-  EXPECT_LT(ret, 0); // Should return error
+  ret = update_from_seconds(seconds, &result);
+  EXPECT_LT(ret, static_cast<int64_t>(0)); // Should return error
 }
 
 // Benchmark comparison test (not a unit test, but useful for validation)
-TEST_F(UpdateFromSecondsFastTest, PerformanceComparison) {
+TEST_F(LlvmLibcUpdateFromSecondsFastTest, PerformanceComparison) {
   // This test validates that both implementations handle the same workload
   // Actual performance benchmarking should be done separately
   const int N = 10000;

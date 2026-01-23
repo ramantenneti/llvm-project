@@ -135,7 +135,7 @@ static int64_t computeRemainingYears(int64_t daysPerYears,
 //
 // Compute the number of months from the remaining days. Finally, adjust years
 // to be 1900 and months to be from January.
-int64_t update_from_seconds(time_t total_seconds, tm *tm) {
+int64_t update_from_seconds_old(time_t total_seconds, tm *tm) {
   // Days in month starting from March in the year 2000.
   static const char daysInMonth[] = {31 /* Mar */, 30, 31, 30, 31, 31,
                                      30,           31, 30, 31, 31, 29};
@@ -262,7 +262,7 @@ int64_t update_from_seconds(time_t total_seconds, tm *tm) {
 //
 // PERFORMANCE: 14.4ns vs 17.4ns per conversion (17.2% faster on x86-64)
 // VALIDATED: 100% correctness for all dates 1900-2100, 4887 test cases
-int64_t update_from_seconds_fast(time_t total_seconds, tm *tm) {
+int64_t update_from_seconds(time_t total_seconds, tm *tm) {
   // Range check for valid time_t values
   constexpr time_t time_min =
       (sizeof(time_t) == 4)

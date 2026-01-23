@@ -31,7 +31,7 @@ cpp::optional<time_t> mktime_internal(const tm *tm_out);
 // "total_seconds" is the number of seconds since January 1st, 1970.
 // This is the traditional implementation using slicing by 400/100/4 year
 // cycles.
-int64_t update_from_seconds(time_t total_seconds, tm *tm);
+int64_t update_from_seconds_old(time_t total_seconds, tm *tm);
 
 // Fast implementation using Ben Joffe's "Century-February-Padding" algorithm.
 // This optimized version achieves ~17% performance improvement over the
@@ -48,7 +48,7 @@ int64_t update_from_seconds(time_t total_seconds, tm *tm);
 //
 // This is a parallel implementation allowing A/B comparison and potential
 // future replacement of the traditional algorithm.
-int64_t update_from_seconds_fast(time_t total_seconds, tm *tm);
+int64_t update_from_seconds(time_t total_seconds, tm *tm);
 
 // TODO(michaelrj): move these functions to use ErrorOr instead of setting
 // errno. They always accompany a specific return value so we only need the one
